@@ -18,26 +18,172 @@ const server = http.createServer((req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LL Remote - Conectar</title>
+  <title>LL Remote Web - ${formattedId}</title>
   <style>
-    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e6edf3; display: flex; align-items: center; justify-content: center; height: 100vh; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 32px; max-width: 420px; text-align: center; }
-    h1 { font-size: 22px; margin-bottom: 10px; }
-    p { color: #8b949e; font-size: 14px; line-height: 1.5; margin-bottom: 24px; }
-    .id { color: #f87171; font-weight: 700; letter-spacing: 2px; font-size: 20px; display: block; margin: 10px 0; }
-    .btn { display: inline-block; background: #ef4444; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 15px; }
-    .hint { margin-top: 18px; font-size: 12px; color: #8b949e; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f1117; color: #e6edf3; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: #161b22; border-bottom: 1px solid #30363d; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    .btn { padding: 7px 14px; border-radius: 6px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn-primary { background: #ef4444; color: #fff; }
+    .btn-secondary { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+    .status-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 28px; max-width: 420px; text-align: center; }
+    .card h2 { margin-bottom: 10px; }
+    .card p { color: #8b949e; font-size: 14px; margin-bottom: 16px; }
+    .viewer { flex: 1; display: none; background: #000; align-items: center; justify-content: center; overflow: hidden; }
+    video { width: 100%; height: 100%; object-fit: contain; outline: none; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>LL Remote</h1>
-    <p>Abrindo o aplicativo para conectar à máquina:<span class="id">${formattedId || 'ID inválido'}</span></p>
-    <a class="btn" href="${deepLink}">Abrir LL Remote</a>
-    <p class="hint">Se o aplicativo não abrir automaticamente, clique no botão acima ou certifique-se de que o LL Remote está instalado neste computador.</p>
+  <div class="bar">
+    <div class="brand"><div class="dot"></div><span>LL Remote Web — ${formattedId}</span></div>
+    <div class="actions">
+      <a class="btn btn-secondary" href="${deepLink}">Abrir no App</a>
+      <button id="fsBtn" class="btn btn-secondary">Tela Cheia</button>
+      <button id="discBtn" class="btn btn-primary">Desconectar</button>
+    </div>
   </div>
+
+  <div id="statusWrap" class="status-wrap">
+    <div class="card">
+      <h2>Conectando...</h2>
+      <p id="statusText">Estabelecendo conexão com ${formattedId}...</p>
+    </div>
+  </div>
+
+  <div id="viewer" class="viewer">
+    <video id="remoteVideo" autoplay playsinline tabindex="0"></video>
+  </div>
+
   <script>
-    window.location.href = ${JSON.stringify(deepLink)};
+    const TARGET_ID = ${JSON.stringify(targetId)};
+    const PASSWORD = ${JSON.stringify(pass)};
+    const statusWrap = document.getElementById('statusWrap');
+    const statusText = document.getElementById('statusText');
+    const viewer = document.getElementById('viewer');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const fsBtn = document.getElementById('fsBtn');
+    const discBtn = document.getElementById('discBtn');
+
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(wsProto + '//' + location.host);
+    let pc = null;
+    let dc = null;
+
+    function send(payload) {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+    }
+
+    ws.onopen = () => {
+      send({ type: 'register' });
+    };
+
+    ws.onmessage = async (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'registered') {
+        statusText.textContent = 'Solicitando acesso à máquina remota...';
+        send({ type: 'connect-request', targetId: TARGET_ID, password: PASSWORD });
+      } else if (msg.type === 'error') {
+        statusText.textContent = msg.message;
+      } else if (msg.type === 'connect-response') {
+        if (msg.accepted) {
+          statusText.textContent = 'Acesso permitido! Carregando tela...';
+          await startWebRTC();
+        } else {
+          statusText.textContent = 'Acesso recusado ou senha incorreta.';
+        }
+      } else if (msg.type === 'signal') {
+        if (msg.data.sdp) {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.data.sdp));
+        } else if (msg.data.candidate) {
+          await pc.addIceCandidate(new RTCIceCandidate(msg.data.candidate));
+        }
+      } else if (msg.type === 'session-ended') {
+        statusWrap.style.display = 'flex';
+        viewer.style.display = 'none';
+        statusText.textContent = 'Sessão encerrada pelo computador remoto.';
+      }
+    };
+
+    async function startWebRTC() {
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      });
+
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) send({ type: 'signal', targetId: TARGET_ID, data: { candidate: ev.candidate } });
+      };
+
+      pc.ontrack = (ev) => {
+        remoteVideo.srcObject = ev.streams[0];
+        statusWrap.style.display = 'none';
+        viewer.style.display = 'flex';
+        remoteVideo.focus();
+      };
+
+      dc = pc.createDataChannel('control');
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      send({ type: 'signal', targetId: TARGET_ID, data: { sdp: pc.localDescription } });
+    }
+
+    function sendInput(payload) {
+      if (dc && dc.readyState === 'open') dc.send(JSON.stringify(payload));
+    }
+
+    function getCoords(ev) {
+      const r = remoteVideo.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)),
+        y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height))
+      };
+    }
+
+    let lastMove = 0;
+    remoteVideo.addEventListener('mousemove', (ev) => {
+      const now = performance.now();
+      if (now - lastMove < 16) return;
+      lastMove = now;
+      const c = getCoords(ev);
+      sendInput({ type: 'mousemove', x: c.x, y: c.y });
+    });
+    remoteVideo.addEventListener('mousedown', (ev) => {
+      const c = getCoords(ev);
+      sendInput({ type: 'mousedown', x: c.x, y: c.y, button: ev.button });
+    });
+    remoteVideo.addEventListener('mouseup', (ev) => sendInput({ type: 'mouseup', button: ev.button }));
+    remoteVideo.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    remoteVideo.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      sendInput({ type: 'wheel', deltaY: Math.sign(ev.deltaY) * 120 });
+    });
+    remoteVideo.addEventListener('keydown', (ev) => {
+      ev.preventDefault();
+      sendInput({ type: 'keydown', vk: ev.keyCode });
+    });
+    remoteVideo.addEventListener('keyup', (ev) => {
+      ev.preventDefault();
+      sendInput({ type: 'keyup', vk: ev.keyCode });
+    });
+
+    fsBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) viewer.requestFullscreen();
+      else document.exitFullscreen();
+    });
+    discBtn.addEventListener('click', () => {
+      send({ type: 'disconnect-session', targetId: TARGET_ID });
+      if (pc) pc.close();
+      statusWrap.style.display = 'flex';
+      viewer.style.display = 'none';
+      statusText.textContent = 'Você encerrou a sessão.';
+    });
   </script>
 </body>
 </html>`);
