@@ -48,7 +48,10 @@ const server = http.createServer((req, res) => {
     shareBtn.addEventListener('click', async () => {
       try {
         shareBtn.disabled = true;
-        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { displaySurface: 'monitor' },
+          audio: false
+        });
         statusText.textContent = 'Conectando ao técnico...';
 
         ws = new WebSocket(wsProto + '//' + location.host);
