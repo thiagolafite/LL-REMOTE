@@ -56,7 +56,11 @@ wss.on('connection', (ws) => {
           });
           return;
         }
-        send(targetWs, { type: 'incoming-request', fromId: clientId });
+        send(targetWs, {
+          type: 'incoming-request',
+          fromId: clientId,
+          password: typeof msg.password === 'string' ? msg.password : ''
+        });
         break;
 
       case 'connect-response':

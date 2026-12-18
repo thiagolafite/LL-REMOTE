@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, clipboard } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const inputInjector = require('./input-injector');
 
 let mainWindow = null;
@@ -33,6 +34,28 @@ ipcMain.handle('get-screen-source-id', async () => {
 
 ipcMain.on('remote-input', (_event, data) => {
   inputInjector.send(data);
+});
+
+ipcMain.handle('clipboard-read', () => clipboard.readText());
+
+ipcMain.on('clipboard-write', (_event, text) => {
+  if (typeof text === 'string') {
+    clipboard.writeText(text);
+  }
+});
+
+ipcMain.handle('save-received-file', async (_event, { name, dataBase64 }) => {
+  const safeName = path.basename(String(name || 'arquivo_recebido'));
+  const downloadsDir = app.getPath('downloads');
+  let targetPath = path.join(downloadsDir, safeName);
+  if (fs.existsSync(targetPath)) {
+    const ext = path.extname(safeName);
+    const base = path.basename(safeName, ext);
+    targetPath = path.join(downloadsDir, `${base}_${Date.now()}${ext}`);
+  }
+  const buffer = Buffer.from(dataBase64, 'base64');
+  fs.writeFileSync(targetPath, buffer);
+  return targetPath;
 });
 
 app.whenReady().then(() => {

@@ -13,9 +13,8 @@
         <div class="logo-dot"></div>
         <span>LL Remote</span>
       </div>
-      <div class="server-bar">
-        <input id="serverUrlInput" type="text" value="ws://localhost:8080" placeholder="ws://servidor:8080" />
-        <button id="reconnectBtn" class="btn btn-secondary">Reconectar</button>
+      <div class="topbar-actions">
+        <button id="openSettingsBtn" class="btn btn-secondary">Configurações</button>
         <span id="statusBadge" class="badge offline">Desconectado</span>
       </div>
     </header>
@@ -28,6 +27,18 @@
           <span id="myIdDisplay" class="id-value">--- --- ---</span>
           <button id="copyIdBtn" class="btn btn-secondary">Copiar</button>
         </div>
+
+        <div class="temp-pass-row">
+          <div>
+            <span class="label">Senha Temporária:</span>
+            <strong id="tempPassDisplay" class="temp-pass">------</strong>
+          </div>
+          <div class="mini-actions">
+            <button id="copyTempPassBtn" class="btn btn-secondary btn-sm">Copiar</button>
+            <button id="refreshTempPassBtn" class="btn btn-secondary btn-sm">Nova</button>
+          </div>
+        </div>
+
         <div id="hostStatus" class="info-text">Aguardando conexões...</div>
       </section>
 
@@ -35,10 +46,21 @@
         <h2>Acesso Remoto</h2>
         <p class="subtitle">Digite o ID da máquina que você deseja controlar.</p>
         <div class="connect-form">
-          <input id="remoteIdInput" type="text" maxlength="11" placeholder="Ex: 123 456 789" />
+          <input id="remoteIdInput" type="text" maxlength="11" placeholder="ID (Ex: 123 456 789)" />
+          <input id="remotePassInput" type="password" placeholder="Senha (opcional)" />
           <button id="connectBtn" class="btn btn-primary">Conectar</button>
         </div>
+        <div class="alias-save-row">
+          <input id="aliasNameInput" type="text" placeholder="Alias para salvar (ex: PC Escritório)" />
+          <button id="saveAliasBtn" class="btn btn-secondary">Salvar Acesso</button>
+        </div>
         <div id="clientStatus" class="info-text"></div>
+      </section>
+
+      <section class="card card-full">
+        <h2>Acessos Salvos</h2>
+        <p class="subtitle">Conecte rapidamente às suas máquinas favoritas.</p>
+        <div id="savedAliasesList" class="aliases-list"></div>
       </section>
     </main>
 
@@ -46,16 +68,31 @@
       <div class="viewer-bar">
         <span id="sessionTitle">Conectado a --- --- ---</span>
         <div class="viewer-actions">
-          <button id="fullscreenBtn" class="btn btn-secondary">Tela Cheia</button>
-          <button id="disconnectBtn" class="btn btn-danger">Desconectar</button>
+          <select id="dimensionSelect" class="select-sm" title="Dimensão da tela">
+            <option value="contain">Ajustar à tela</option>
+            <option value="original">Tamanho original (1:1)</option>
+            <option value="fill">Esticar</option>
+          </select>
+          <select id="viewerQualitySelect" class="select-sm" title="Otimização / Qualidade">
+            <option value="high">Alta (1080p)</option>
+            <option value="medium" selected>Média (720p)</option>
+            <option value="low">Rápida (480p)</option>
+          </select>
+          <button id="syncClipboardBtn" class="btn btn-secondary btn-sm">Enviar Texto (Ctrl+C)</button>
+          <button id="sendFileBtn" class="btn btn-secondary btn-sm">Enviar Arquivo</button>
+          <input id="fileInput" type="file" class="hidden" />
+          <button id="fullscreenBtn" class="btn btn-secondary btn-sm">Tela Cheia</button>
+          <button id="disconnectBtn" class="btn btn-danger btn-sm">Desconectar</button>
         </div>
       </div>
+      <div id="viewerToast" class="viewer-toast hidden"></div>
       <div class="video-container">
         <video id="remoteVideo" autoplay playsinline tabindex="0"></video>
       </div>
     </section>
   </div>
 
+  <!-- Modal de Solicitação de Acesso -->
   <div id="incomingModal" class="modal hidden">
     <div class="modal-card">
       <h3>Solicitação de Acesso</h3>
@@ -63,6 +100,43 @@
       <div class="modal-actions">
         <button id="rejectBtn" class="btn btn-secondary">Recusar</button>
         <button id="acceptBtn" class="btn btn-primary">Aceitar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Configurações -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card modal-lg">
+      <h3>Configurações</h3>
+
+      <div class="setting-group">
+        <label for="serverUrlInput">Servidor de Sinalização (WebSocket)</label>
+        <div class="setting-row">
+          <input id="serverUrlInput" type="text" value="wss://ll-remote.onrender.com" placeholder="wss://ll-remote.onrender.com" />
+          <button id="reconnectBtn" class="btn btn-secondary">Reconectar</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <label for="fixedPasswordInput">Senha Fixa (Acesso Não Supervisionado)</label>
+        <div class="setting-row">
+          <input id="fixedPasswordInput" type="password" placeholder="Deixe vazio para desativar" />
+          <button id="saveFixedPassBtn" class="btn btn-primary">Salvar</button>
+        </div>
+        <small class="hint">Quem informar esta senha conecta automaticamente sem precisar de aprovação.</small>
+      </div>
+
+      <div class="setting-group">
+        <label for="defaultQualitySelect">Otimização de Tela Padrão (ao compartilhar)</label>
+        <select id="defaultQualitySelect">
+          <option value="high">Alta Qualidade (1080p / 30fps)</option>
+          <option value="medium" selected>Equilibrada (720p / 24fps)</option>
+          <option value="low">Desempenho / Rede Lenta (480p / 15fps)</option>
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button id="closeSettingsBtn" class="btn btn-secondary">Fechar</button>
       </div>
     </div>
   </div>
