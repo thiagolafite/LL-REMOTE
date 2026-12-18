@@ -6,6 +6,86 @@ const PORT = process.env.PORT || 8080;
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
 
+  if (url.pathname.startsWith('/suporte/')) {
+    const supportId = url.pathname.replace('/suporte/', '').replace(/\D/g, '');
+    const formattedId = supportId.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LL Remote Suporte - ${formattedId}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f1117; color: #e6edf3; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 32px; max-width: 440px; text-align: center; }
+    h1 { font-size: 22px; margin-bottom: 10px; }
+    p { color: #8b949e; font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
+    .id { color: #4ade80; font-weight: 700; letter-spacing: 2px; font-size: 18px; display: block; margin: 8px 0; }
+    .btn { background: #ef4444; color: #fff; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 15px; cursor: pointer; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { margin-top: 16px; font-size: 13px; color: #8b949e; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>LL Remote — Suporte</h1>
+    <p>Clique abaixo para compartilhar sua tela com o técnico:<span class="id">${formattedId || 'ID inválido'}</span></p>
+    <button id="shareBtn" class="btn">Compartilhar Minha Tela</button>
+    <div id="statusText" class="status">Aguardando você iniciar o compartilhamento...</div>
+  </div>
+  <script>
+    const SUPPORT_ID = ${JSON.stringify(supportId)};
+    const shareBtn = document.getElementById('shareBtn');
+    const statusText = document.getElementById('statusText');
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let ws = null;
+    let pc = null;
+    let stream = null;
+
+    shareBtn.addEventListener('click', async () => {
+      try {
+        shareBtn.disabled = true;
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        statusText.textContent = 'Conectando ao técnico...';
+
+        ws = new WebSocket(wsProto + '//' + location.host);
+        ws.onopen = () => ws.send(JSON.stringify({ type: 'register' }));
+        ws.onmessage = async (e) => {
+          const msg = JSON.parse(e.data);
+          if (msg.type === 'registered') {
+            pc = new RTCPeerConnection({
+              iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+              ]
+            });
+            stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+            pc.onicecandidate = (ev) => {
+              if (ev.candidate) ws.send(JSON.stringify({ type: 'signal', targetId: SUPPORT_ID, data: { candidate: ev.candidate } }));
+            };
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            ws.send(JSON.stringify({ type: 'signal', targetId: SUPPORT_ID, data: { sdp: pc.localDescription, reverseSupport: true } }));
+            statusText.textContent = 'Tela compartilhada! Você já pode minimizar esta aba.';
+          } else if (msg.type === 'signal') {
+            if (msg.data.sdp) await pc.setRemoteDescription(new RTCSessionDescription(msg.data.sdp));
+            else if (msg.data.candidate) await pc.addIceCandidate(new RTCIceCandidate(msg.data.candidate));
+          }
+        };
+      } catch (err) {
+        shareBtn.disabled = false;
+        statusText.textContent = 'Compartilhamento cancelado ou não suportado.';
+      }
+    });
+  </script>
+</body>
+</html>`);
+    return;
+  }
+
   if (url.pathname.startsWith('/conectar/')) {
     const targetId = url.pathname.replace('/conectar/', '').replace(/\D/g, '');
     const pass = url.searchParams.get('senha') || '';
