@@ -4,6 +4,39 @@ const fs = require('fs');
 const inputInjector = require('./input-injector');
 
 let mainWindow = null;
+let pendingDeepLink = null;
+
+function parseDeepLink(argv) {
+  const raw = argv.find((arg) => typeof arg === 'string' && arg.startsWith('llremote://'));
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const id = (parsed.searchParams.get('id') || '').replace(/\D/g, '');
+    const pass = parsed.searchParams.get('pass') || '';
+    if (id.length === 9) return { id, pass };
+  } catch {}
+  return null;
+}
+
+if (!app.isDefaultProtocolClient('llremote')) {
+  app.setAsDefaultProtocolClient('llremote');
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      const linkData = parseDeepLink(argv);
+      if (linkData) {
+        mainWindow.webContents.send('deep-link-connect', linkData);
+      }
+    }
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -22,6 +55,13 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (pendingDeepLink) {
+      mainWindow.webContents.send('deep-link-connect', pendingDeepLink);
+      pendingDeepLink = null;
+    }
+  });
 }
 
 ipcMain.handle('get-screen-source-id', async () => {
@@ -59,6 +99,7 @@ ipcMain.handle('save-received-file', async (_event, { name, dataBase64 }) => {
 });
 
 app.whenReady().then(() => {
+  pendingDeepLink = parseDeepLink(process.argv);
   inputInjector.start();
   createWindow();
 

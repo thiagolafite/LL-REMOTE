@@ -1,7 +1,54 @@
+const http = require('http');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080;
-const wss = new WebSocketServer({ port: PORT });
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+
+  if (url.pathname.startsWith('/conectar/')) {
+    const targetId = url.pathname.replace('/conectar/', '').replace(/\D/g, '');
+    const pass = url.searchParams.get('senha') || '';
+    const deepLink = `llremote://connect?id=${encodeURIComponent(targetId)}&pass=${encodeURIComponent(pass)}`;
+    const formattedId = targetId.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LL Remote - Conectar</title>
+  <style>
+    body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e6edf3; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 32px; max-width: 420px; text-align: center; }
+    h1 { font-size: 22px; margin-bottom: 10px; }
+    p { color: #8b949e; font-size: 14px; line-height: 1.5; margin-bottom: 24px; }
+    .id { color: #f87171; font-weight: 700; letter-spacing: 2px; font-size: 20px; display: block; margin: 10px 0; }
+    .btn { display: inline-block; background: #ef4444; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 15px; }
+    .hint { margin-top: 18px; font-size: 12px; color: #8b949e; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>LL Remote</h1>
+    <p>Abrindo o aplicativo para conectar à máquina:<span class="id">${formattedId || 'ID inválido'}</span></p>
+    <a class="btn" href="${deepLink}">Abrir LL Remote</a>
+    <p class="hint">Se o aplicativo não abrir automaticamente, clique no botão acima ou certifique-se de que o LL Remote está instalado neste computador.</p>
+  </div>
+  <script>
+    window.location.href = ${JSON.stringify(deepLink)};
+  </script>
+</body>
+</html>`);
+    return;
+  }
+
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('LL Remote Signaling Server Online');
+});
+
+const wss = new WebSocketServer({ server });
 
 // Map<string, WebSocket>
 const peers = new Map();
@@ -99,4 +146,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-console.log(`LL Remote Signaling Server rodando em ws://localhost:${PORT}`);
+server.listen(PORT, () => {
+  console.log(`LL Remote Signaling Server rodando na porta ${PORT}`);
+});

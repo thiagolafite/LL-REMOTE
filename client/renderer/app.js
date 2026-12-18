@@ -7,6 +7,7 @@ const settingsModal = document.getElementById('settingsModal');
 
 const myIdDisplay = document.getElementById('myIdDisplay');
 const copyIdBtn = document.getElementById('copyIdBtn');
+const copyAccessLinkBtn = document.getElementById('copyAccessLinkBtn');
 const tempPassDisplay = document.getElementById('tempPassDisplay');
 const copyTempPassBtn = document.getElementById('copyTempPassBtn');
 const refreshTempPassBtn = document.getElementById('refreshTempPassBtn');
@@ -419,6 +420,18 @@ copyTempPassBtn.addEventListener('click', () => {
 
 refreshTempPassBtn.addEventListener('click', generateTempPassword);
 
+copyAccessLinkBtn.addEventListener('click', () => {
+  if (!myId) return;
+  const wsUrl = (serverUrlInput.value.trim() || 'wss://ll-remote.onrender.com')
+    .replace(/^wss:\/\//i, 'https://')
+    .replace(/^ws:\/\//i, 'http://')
+    .replace(/\/$/, '');
+  const link = `${wsUrl}/conectar/${myId}?senha=${encodeURIComponent(tempPassword)}`;
+  navigator.clipboard.writeText(link);
+  copyAccessLinkBtn.textContent = 'Link Copiado!';
+  setTimeout(() => (copyAccessLinkBtn.textContent = 'Copiar Link de Acesso (Navegador)'), 2000);
+});
+
 // Conexão e Alias
 connectBtn.addEventListener('click', () => {
   const target = remoteIdInput.value.replace(/\D/g, '');
@@ -569,3 +582,21 @@ loadSettings();
 generateTempPassword();
 renderAliases();
 connectSignaling();
+
+let pendingAutoConnect = null;
+window.llRemote.onDeepLinkConnect(({ id, pass }) => {
+  remoteIdInput.value = formatId(id);
+  remotePassInput.value = pass || '';
+  if (ws && ws.readyState === WebSocket.OPEN && myId) {
+    connectBtn.click();
+  } else {
+    pendingAutoConnect = { id, pass };
+    const waitTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN && myId && pendingAutoConnect) {
+        clearInterval(waitTimer);
+        pendingAutoConnect = null;
+        connectBtn.click();
+      }
+    }, 300);
+  }
+});
