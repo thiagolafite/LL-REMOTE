@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
   </div>
 
   <div id="viewer" class="viewer">
-    <video id="remoteVideo" autoplay playsinline tabindex="0"></video>
+    <video id="remoteVideo" autoplay playsinline muted tabindex="0"></video>
   </div>
 
   <script>
@@ -124,6 +124,7 @@ const server = http.createServer((req, res) => {
         remoteVideo.srcObject = ev.streams[0];
         statusWrap.style.display = 'none';
         viewer.style.display = 'flex';
+        remoteVideo.play().catch(() => {});
         remoteVideo.focus();
       };
 
