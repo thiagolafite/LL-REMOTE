@@ -371,6 +371,18 @@ wss.on('connection', (ws) => {
           send(targetWs, { type: 'session-ended', fromId: clientId });
         }
         break;
+
+      case 'relay-start':
+      case 'relay-frame':
+      case 'relay-input':
+        if (targetWs) {
+          send(targetWs, {
+            type: msg.type,
+            fromId: clientId,
+            data: msg.data
+          });
+        }
+        break;
     }
   });
 
