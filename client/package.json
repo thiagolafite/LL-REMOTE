@@ -1,0 +1,28 @@
+{
+  "name": "ll-remote",
+  "version": "1.0.0",
+  "description": "LL Remote - Acesso remoto para Windows estilo AnyDesk",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.llremote.app",
+    "productName": "LL Remote",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  }
+}

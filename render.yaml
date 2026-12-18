@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: ll-remote-server
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free

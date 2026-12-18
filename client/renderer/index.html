@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LL Remote</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <span>LL Remote</span>
+      </div>
+      <div class="server-bar">
+        <input id="serverUrlInput" type="text" value="ws://localhost:8080" placeholder="ws://servidor:8080" />
+        <button id="reconnectBtn" class="btn btn-secondary">Reconectar</button>
+        <span id="statusBadge" class="badge offline">Desconectado</span>
+      </div>
+    </header>
+
+    <main id="homeView" class="home-grid">
+      <section class="card">
+        <h2>Este Computador</h2>
+        <p class="subtitle">Compartilhe este ID para que outra pessoa acesse sua máquina.</p>
+        <div class="id-box">
+          <span id="myIdDisplay" class="id-value">--- --- ---</span>
+          <button id="copyIdBtn" class="btn btn-secondary">Copiar</button>
+        </div>
+        <div id="hostStatus" class="info-text">Aguardando conexões...</div>
+      </section>
+
+      <section class="card">
+        <h2>Acesso Remoto</h2>
+        <p class="subtitle">Digite o ID da máquina que você deseja controlar.</p>
+        <div class="connect-form">
+          <input id="remoteIdInput" type="text" maxlength="11" placeholder="Ex: 123 456 789" />
+          <button id="connectBtn" class="btn btn-primary">Conectar</button>
+        </div>
+        <div id="clientStatus" class="info-text"></div>
+      </section>
+    </main>
+
+    <section id="viewerView" class="viewer hidden">
+      <div class="viewer-bar">
+        <span id="sessionTitle">Conectado a --- --- ---</span>
+        <div class="viewer-actions">
+          <button id="fullscreenBtn" class="btn btn-secondary">Tela Cheia</button>
+          <button id="disconnectBtn" class="btn btn-danger">Desconectar</button>
+        </div>
+      </div>
+      <div class="video-container">
+        <video id="remoteVideo" autoplay playsinline tabindex="0"></video>
+      </div>
+    </section>
+  </div>
+
+  <div id="incomingModal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Solicitação de Acesso</h3>
+      <p>A máquina <strong id="incomingFromId">--- --- ---</strong> deseja visualizar e controlar este computador.</p>
+      <div class="modal-actions">
+        <button id="rejectBtn" class="btn btn-secondary">Recusar</button>
+        <button id="acceptBtn" class="btn btn-primary">Aceitar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
